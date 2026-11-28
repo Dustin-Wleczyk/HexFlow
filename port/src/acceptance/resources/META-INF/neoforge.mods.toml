@@ -1,0 +1,13 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+[[mods]]
+modId="hexflow_acceptance"
+version="1"
+displayName="Disposable HexFlow Acceptance Fixture"
+[[dependencies.hexflow_acceptance]]
+modId="hexflow"
+type="required"
+versionRange="[0.7.0,)"
+ordering="AFTER"
+side="BOTH"

@@ -1,0 +1,15 @@
+plugins {
+    id 'hex.vanilla-common'
+    id 'org.jetbrains.kotlin.jvm'
+}
+
+kotlin {
+    jvmToolchain(25)
+    compilerOptions.moduleName = 'hexflow'
+    // Upstream keeps its Kotlin sources under main/java.
+    sourceSets.main.kotlin.setSrcDirs(['src/main/java'])
+}
+
+dependencies {
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.3.0'
+}
