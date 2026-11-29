@@ -9,6 +9,7 @@
     "neoforge": "26.3.0.98",
     "java": 25
   },
+  "neoforge_compatibility": "[26.3.0.98,26.3.0.102]",
   "reference_rc3_jar": "hexflow-0.7.0+26.3.1.dev.sha256-5b6da815360b.jar",
   "reference_rc3_sha256": "5b6da815360bc158f4e0789a84d258b0d2f523a51e289f157b228b599bc7ed47",
   "upstream_author_attribution": "YukkuriC (2024)",
