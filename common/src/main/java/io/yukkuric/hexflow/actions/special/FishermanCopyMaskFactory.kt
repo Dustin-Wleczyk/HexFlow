@@ -1,5 +1,6 @@
 package io.yukkuric.hexflow.actions.special
 
+import at.petrak.hexcasting.api.utils.TreeList
 import at.petrak.hexcasting.api.casting.castables.Action
 import at.petrak.hexcasting.api.casting.castables.SpecialHandler
 import at.petrak.hexcasting.api.casting.eval.CastingEnvironment
@@ -9,7 +10,7 @@ import at.petrak.hexcasting.api.casting.eval.vm.SpellContinuation
 import at.petrak.hexcasting.api.casting.math.HexPattern
 import at.petrak.hexcasting.api.casting.mishaps.MishapNotEnoughArgs
 import at.petrak.hexcasting.api.utils.lightPurple
-import at.petrak.hexcasting.common.lib.hex.HexEvalSounds
+import at.petrak.hexcasting.api.casting.CastingRegistries
 import it.unimi.dsi.fastutil.booleans.BooleanArrayList
 import net.minecraft.network.chat.Component
 
@@ -33,12 +34,12 @@ object FishermanCopyMaskFactory : SpecialHandler.Factory<FishermanCopyMaskFactor
             }
             return OperationResult(
                 image.copy(
-                    stack = newStack,
+                    stack = TreeList.from(newStack),
                     opsConsumed = image.opsConsumed + 1
                 ),
                 listOf(),
                 continuation,
-                HexEvalSounds.NORMAL_EXECUTE
+                CastingRegistries.active().sound("operator")
             )
         }
 
@@ -50,7 +51,7 @@ object FishermanCopyMaskFactory : SpecialHandler.Factory<FishermanCopyMaskFactor
     }
 
     override fun tryMatch(pattern: HexPattern, env: CastingEnvironment): Copier? {
-        val seq = pattern.anglesSignature()
+        val seq = pattern.signature.toAnglesString()
         if (!seq.startsWith(PATTERN_HEAD)) return null
         var ptr = PATTERN_HEAD.length
         var line = false

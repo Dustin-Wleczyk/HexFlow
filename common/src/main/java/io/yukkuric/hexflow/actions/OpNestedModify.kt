@@ -1,45 +1,27 @@
 package io.yukkuric.hexflow.actions
-
 import at.petrak.hexcasting.api.casting.castables.ConstMediaAction
 import at.petrak.hexcasting.api.casting.eval.CastingEnvironment
 import at.petrak.hexcasting.api.casting.getList
-import at.petrak.hexcasting.api.casting.iota.DoubleIota
-import at.petrak.hexcasting.api.casting.iota.Iota
-import at.petrak.hexcasting.api.casting.iota.IotaType
-import at.petrak.hexcasting.api.casting.mishaps.Mishap
+import at.petrak.hexcasting.api.casting.iota.*
 import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota
-import at.petrak.hexcasting.common.lib.hex.HexIotaTypes
-import net.minecraft.nbt.ListTag
-import net.minecraft.nbt.Tag
-
-// ([114,514,[1,[[9[19]],810]]],[2,1,0,1,0],get_caster)splat,hexflow:nested_modify
-// ([114],[2,1,0,1,0],get_caster)splat,hexflow:nested_modify
-object OpNestedModify : ConstMediaAction {
-    override val argc = 3
-
-    override fun execute(args: List<Iota>, env: CastingEnvironment): List<Iota> {
-        val orig = args.get(0)
-        val listNbt = IotaType.serialize(orig)
-        val idxList = args.getList(1)
-        val n = idxList.size()
-        var setter = listNbt
-        var setterList: ListTag
-        try {
-            for (i in 0 until n) {
-                var idx_iota = idxList.getAt(i)
-                if (idx_iota !is DoubleIota) throw MishapInvalidIota.ofType(idx_iota, i, "double")
-                var idx = Math.round(idx_iota.double).toInt()
-                setterList = setter.getList(HexIotaTypes.KEY_DATA, Tag.TAG_COMPOUND.toInt())
-                if (idx < 0) idx += setterList.size
-                if (idx >= setterList.size) return listOf(args[0])
-                if (i == n - 1) setterList[idx] = IotaType.serialize(args[2])
-                else setter = setterList.getCompound(idx)
-            }
-        } catch (e: Mishap) {
-            throw e
-        } catch (e: Throwable) {
-            return listOf(args[0])
-        }
-        return listOf(IotaType.deserialize(listNbt, env.world))
-    }
+import net.minecraft.resources.RegistryOps
+import net.minecraft.nbt.NbtOps
+object OpNestedModify:ConstMediaAction {
+ override val argc=3
+ override fun execute(args:List<Iota>,env:CastingEnvironment):List<Iota> {
+  val path=args.getList(1)
+  val ops=RegistryOps.create(NbtOps.INSTANCE,env.world.registryAccess())
+  val copied=IotaType.TYPED_CODEC.parse(ops,IotaType.TYPED_CODEC.encodeStart(ops,args[0]).orThrow).orThrow
+  fun update(node:Iota,depth:Int):Iota? {
+   val indexIota=path[depth]
+   if(indexIota !is DoubleIota)throw MishapInvalidIota.ofType(indexIota,depth,"double")
+   if(node !is ListIota)return null
+   val data=node.list.toMutableList();var index=Math.round(indexIota.double).toInt()
+   if(index<0)index+=data.size
+   if(index !in data.indices)return null
+   data[index]=if(depth==path.size-1)args[2] else update(data[index],depth+1)?:return null
+   return ListIota(data)
+  }
+  return listOf(if(path.isEmpty())copied else update(copied,0)?:args[0])
+ }
 }

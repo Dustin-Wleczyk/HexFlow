@@ -1,6 +1,6 @@
 package io.yukkuric.hexflow.actions
 
-import at.petrak.hexcasting.api.casting.SpellList
+import at.petrak.hexcasting.api.utils.TreeList
 import at.petrak.hexcasting.api.casting.castables.Action
 import at.petrak.hexcasting.api.casting.eval.CastingEnvironment
 import at.petrak.hexcasting.api.casting.eval.OperationResult
@@ -10,7 +10,7 @@ import at.petrak.hexcasting.api.casting.eval.vm.SpellContinuation
 import at.petrak.hexcasting.api.casting.getList
 import at.petrak.hexcasting.api.casting.iota.ListIota
 import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota
-import at.petrak.hexcasting.common.lib.hex.HexEvalSounds
+import at.petrak.hexcasting.api.casting.CastingRegistries
 import io.yukkuric.hexflow.vm.FrameFSM
 
 object OpFSM : Action {
@@ -24,7 +24,7 @@ object OpFSM : Action {
         stack.removeLastOrNull()
         val states = listRaw.mapIndexed { idx, iota ->
             if (iota is ListIota) iota.list
-            else if (iota.executable()) SpellList.LList(listOf(iota))
+            else if (iota.executable()) TreeList.from(listOf(iota))
             else throw MishapInvalidIota.of(iota, idx, "evaluatable")
         }
 
@@ -33,10 +33,10 @@ object OpFSM : Action {
         if (states.isNotEmpty()) newCont = newCont.pushFrame(FrameEvaluate(states[0], true))
 
         return OperationResult(
-            image.copy(stack = stack),
+            image.copy(stack = TreeList.from(stack)),
             listOf(),
             newCont,
-            HexEvalSounds.THOTH
+            CastingRegistries.active().sound("thoth")
         )
     }
 }

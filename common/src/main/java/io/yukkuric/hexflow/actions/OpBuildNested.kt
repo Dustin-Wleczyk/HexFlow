@@ -16,13 +16,13 @@ object OpBuildNested : ConstMediaAction {
         val orig = args.get(0)
         if (orig !is ListIota) throw MishapInvalidIota.ofType(orig, 0, "list")
         var idx = args.getInt(1)
-        val n = orig.list.size()
+        val n = orig.list.size
         if (idx < 0) idx += n
         if (idx >= n) return listOf(orig)
         // do copy
         val toModify = ArrayList<Iota>()
         orig.list.forEach(toModify::add)
-        toModify[idx] = IotaType.deserialize(IotaType.serialize(orig), env.world)
+        toModify[idx] = IotaType.TYPED_CODEC.parse(net.minecraft.resources.RegistryOps.create(net.minecraft.nbt.NbtOps.INSTANCE,env.world.registryAccess()), IotaType.TYPED_CODEC.encodeStart(net.minecraft.resources.RegistryOps.create(net.minecraft.nbt.NbtOps.INSTANCE,env.world.registryAccess()),orig).orThrow).orThrow
         return listOf(ListIota(toModify))
     }
 }

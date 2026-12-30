@@ -1,6 +1,7 @@
 package io.yukkuric.hexflow.vm
 
-import at.petrak.hexcasting.api.casting.SpellList
+import at.petrak.hexcasting.api.casting.iota.IotaType
+import at.petrak.hexcasting.api.utils.TreeList
 import at.petrak.hexcasting.api.casting.eval.CastResult
 import at.petrak.hexcasting.api.casting.eval.ResolvedPatternType
 import at.petrak.hexcasting.api.casting.eval.sideeffects.OperatorSideEffect
@@ -14,8 +15,7 @@ import at.petrak.hexcasting.api.casting.iota.ListIota
 import at.petrak.hexcasting.api.casting.iota.NullIota
 import at.petrak.hexcasting.api.casting.mishaps.Mishap
 import at.petrak.hexcasting.api.utils.*
-import at.petrak.hexcasting.common.lib.hex.HexEvalSounds
-import io.yukkuric.hexflow.helpers.deserializeKeyToIotaList
+import at.petrak.hexcasting.api.casting.CastingRegistries
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.DoubleTag
 import net.minecraft.nbt.ListTag
@@ -24,7 +24,7 @@ import net.minecraft.server.level.ServerLevel
 
 data class FrameSortByKey(
     val data: TreeList<Iota>,
-    val keyFunc: SpellList,
+    val keyFunc: TreeList<Iota>,
     val keyData: TreeList<Double>,
 ) : ContinuationFrame {
     override val type = TYPE
@@ -46,7 +46,7 @@ data class FrameSortByKey(
                 image,
                 listOf(OperatorSideEffect.DoMishap(e, Mishap.Context(null, null))),
                 ResolvedPatternType.ERRORED,
-                HexEvalSounds.MISHAP,
+                CastingRegistries.active().sound("mishap"),
             )
         }
         val newKeyData = keyData.appended(key)
@@ -65,7 +65,7 @@ data class FrameSortByKey(
                 ),
                 listOf(),
                 ResolvedPatternType.EVALUATED,
-                HexEvalSounds.NOTHING,
+                CastingRegistries.active().sound("nothing"),
             )
         }
         // or do sorting now
@@ -82,34 +82,25 @@ data class FrameSortByKey(
                 ),
                 listOf(),
                 ResolvedPatternType.EVALUATED,
-                HexEvalSounds.THOTH,
+                CastingRegistries.active().sound("thoth"),
             )
         }
     }
 
-    override fun breakDownwards(stack: List<Iota>) = true to stack
-    override fun serializeToNBT() = NBTBuilder {
-        "data" %= data.serializeToNBT()
-        "keyFunc" %= keyFunc.serializeToNBT()
-        "keyData" %= ListTag().also {
-            for (num in keyData) it.add(DoubleTag.valueOf(num))
-        }
-    }
+    override fun breakDownwards(stack: TreeList<Iota>) = true to stack
 
-    override fun size() = data.size + keyFunc.size()
-
-
+    override fun size() = data.size + keyFunc.size
     companion object {
-        @JvmField
-        val TYPE: ContinuationFrame.Type<FrameSortByKey> = object : ContinuationFrame.Type<FrameSortByKey> {
-            override fun deserializeFromNBT(
-                tag: CompoundTag,
-                world: ServerLevel
-            ) = FrameSortByKey(
-                tag.deserializeKeyToIotaList("data", world).let(TreeList<*>::from),
-                tag.deserializeKeyToIotaList("keyFunc", world),
-                tag.getList("keyData", Tag.TAG_DOUBLE).map { it.asDouble }.let(TreeList<*>::from),
-            )
+        @JvmField val TYPE:ContinuationFrame.Type<FrameSortByKey> = object:ContinuationFrame.Type<FrameSortByKey> {
+            private val data:com.mojang.serialization.MapCodec<FrameSortByKey> = com.mojang.serialization.codecs.RecordCodecBuilder.mapCodec { i ->
+                i.group(
+                    TreeList.codecOf(IotaType.TYPED_CODEC).fieldOf("data").forGetter { it.data },
+                    TreeList.codecOf(IotaType.TYPED_CODEC).fieldOf("keyFunc").forGetter { it.keyFunc },
+                    TreeList.codecOf(com.mojang.serialization.Codec.DOUBLE).fieldOf("keyData").forGetter { it.keyData }
+                ).apply(i,::FrameSortByKey)
+            }
+            override fun codec()=data
+            override fun streamCodec():net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf,FrameSortByKey> = net.minecraft.network.codec.ByteBufCodecs.fromCodecWithRegistries(data.codec())
         }
     }
 }

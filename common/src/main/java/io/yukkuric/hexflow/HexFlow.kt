@@ -1,22 +1,26 @@
 package io.yukkuric.hexflow
 
 import com.mojang.logging.LogUtils
-import io.yukkuric.hexflow.interop.hexparse.CopyMaskParser
-import io.yukkuric.yclib.YCLib
-import net.minecraft.resources.ResourceLocation
-import org.slf4j.Logger
+import java.util.ServiceLoader
+import net.minecraft.resources.Identifier
 
 object HexFlow {
-    const val MOD_ID: String = "hexflow"
-    val LOGGER: Logger = LogUtils.getLogger()
-    fun flowModLoc(path: String): ResourceLocation {
-        return ResourceLocation(MOD_ID, path)
+    const val MOD_ID = "hexflow"
+    @JvmField val LOGGER = LogUtils.getLogger()
+
+    fun getLOGGER(): org.slf4j.Logger = LOGGER
+    @JvmStatic fun flowModLoc(path: String): Identifier = Identifier.fromNamespaceAndPath(MOD_ID, path)
+
+    private val optionalIntegration by lazy {
+        ServiceLoader.load(OptionalIntegration::class.java, HexFlow::class.java.classLoader)
+            .findFirst().orElse(null)
     }
 
-    @JvmStatic
-    fun commonInit() {
-        YCLib.tryLoadInterop("hexparse") {
-            CopyMaskParser.initSelf()
-        }
+    @JvmStatic fun commonInit() {
+        optionalIntegration?.check()
+    }
+
+    fun interface OptionalIntegration {
+        fun check()
     }
 }

@@ -1,6 +1,7 @@
 package io.yukkuric.hexflow.vm
 
-import at.petrak.hexcasting.api.casting.SpellList
+import at.petrak.hexcasting.api.casting.iota.IotaType
+import at.petrak.hexcasting.api.utils.TreeList
 import at.petrak.hexcasting.api.casting.eval.CastResult
 import at.petrak.hexcasting.api.casting.eval.ResolvedPatternType
 import at.petrak.hexcasting.api.casting.eval.sideeffects.OperatorSideEffect
@@ -13,14 +14,7 @@ import at.petrak.hexcasting.api.casting.iota.Iota
 import at.petrak.hexcasting.api.casting.iota.ListIota
 import at.petrak.hexcasting.api.casting.iota.NullIota
 import at.petrak.hexcasting.api.casting.mishaps.Mishap
-import at.petrak.hexcasting.api.utils.NBTBuilder
-import at.petrak.hexcasting.api.utils.TreeList
-import at.petrak.hexcasting.api.utils.getList
-import at.petrak.hexcasting.api.utils.serializeToNBT
-import at.petrak.hexcasting.common.lib.hex.HexEvalSounds
-import io.yukkuric.hexflow.helpers.deserializeKeyToIotaList
-import io.yukkuric.hexflow.helpers.deserializeToIotaList
-import io.yukkuric.hexflow.helpers.serializeToNBT
+import at.petrak.hexcasting.api.casting.CastingRegistries
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
 import net.minecraft.nbt.Tag
@@ -31,7 +25,7 @@ import net.minecraft.server.level.ServerLevel
  * at least 2 in mergeQueue, or should summary before
  */
 data class FrameSortByCompare(
-    val compareFunc: SpellList,
+    val compareFunc: TreeList<Iota>,
     val mergedList: TreeList<Iota>,
     val mergingLeft: TreeList<Iota>,
     val mergingRight: TreeList<Iota>,
@@ -61,7 +55,7 @@ data class FrameSortByCompare(
                 image,
                 listOf(OperatorSideEffect.DoMishap(e, Mishap.Context(null, null))),
                 ResolvedPatternType.ERRORED,
-                HexEvalSounds.MISHAP,
+                CastingRegistries.active().sound("mishap"),
             )
         }
 
@@ -93,7 +87,7 @@ data class FrameSortByCompare(
                     ),
                     listOf(),
                     ResolvedPatternType.EVALUATED,
-                    HexEvalSounds.THOTH,
+                    CastingRegistries.active().sound("thoth"),
                 )
             }
 
@@ -121,37 +115,26 @@ data class FrameSortByCompare(
             ),
             listOf(),
             ResolvedPatternType.EVALUATED,
-            HexEvalSounds.NOTHING,
+            CastingRegistries.active().sound("nothing"),
         )
     }
 
-    override fun breakDownwards(stack: List<Iota>) = true to stack
-    override fun serializeToNBT() = NBTBuilder {
-        "compareFunc" %= compareFunc.serializeToNBT()
-        "mergedList" %= mergedList.serializeToNBT()
-        "mergingLeft" %= mergingLeft.serializeToNBT()
-        "mergingRight" %= mergingRight.serializeToNBT()
-        "mergeQueue" %= mergeQueue.serializeToNBT()
-    }
+    override fun breakDownwards(stack: TreeList<Iota>) = true to stack
 
-    override fun size() = compareFunc.size() + mergedList.size + mergingLeft.size + mergingRight.size + mergeQueue.size
-
+    override fun size() = compareFunc.size + mergedList.size + mergingLeft.size + mergingRight.size + mergeQueue.size
     companion object {
-        @JvmField
-        val TYPE: ContinuationFrame.Type<FrameSortByCompare> = object : ContinuationFrame.Type<FrameSortByCompare> {
-            override fun deserializeFromNBT(
-                tag: CompoundTag,
-                world: ServerLevel
-            ) = FrameSortByCompare(
-                tag.deserializeKeyToIotaList("compareFunc", world),
-                tag.deserializeKeyToIotaList("mergedList", world).let(TreeList<*>::from),
-                tag.deserializeKeyToIotaList("mergingLeft", world).let(TreeList<*>::from),
-                tag.deserializeKeyToIotaList("mergingRight", world).let(TreeList<*>::from),
-                tag.getList("mergeQueue", Tag.TAG_LIST)
-                    .map { (it as ListTag).deserializeToIotaList(world) }
-                    .map(TreeList<*>::from)
-                    .let(TreeList<*>::from),
-            )
+        @JvmField val TYPE:ContinuationFrame.Type<FrameSortByCompare> = object:ContinuationFrame.Type<FrameSortByCompare> {
+            private val data:com.mojang.serialization.MapCodec<FrameSortByCompare> = com.mojang.serialization.codecs.RecordCodecBuilder.mapCodec { i ->
+                i.group(
+                    TreeList.codecOf(IotaType.TYPED_CODEC).fieldOf("compareFunc").forGetter { it.compareFunc },
+                    TreeList.codecOf(IotaType.TYPED_CODEC).fieldOf("mergedList").forGetter { it.mergedList },
+                    TreeList.codecOf(IotaType.TYPED_CODEC).fieldOf("mergingLeft").forGetter { it.mergingLeft },
+                    TreeList.codecOf(IotaType.TYPED_CODEC).fieldOf("mergingRight").forGetter { it.mergingRight },
+                    TreeList.codecOf(TreeList.codecOf(IotaType.TYPED_CODEC)).fieldOf("mergeQueue").forGetter { it.mergeQueue }
+                ).apply(i,::FrameSortByCompare)
+            }
+            override fun codec()=data
+            override fun streamCodec():net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf,FrameSortByCompare> = net.minecraft.network.codec.ByteBufCodecs.fromCodecWithRegistries(data.codec())
         }
     }
 }

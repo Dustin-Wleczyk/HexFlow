@@ -1,6 +1,7 @@
 package io.yukkuric.hexflow.actions.thoth
 
-import at.petrak.hexcasting.api.casting.SpellList
+import at.petrak.hexcasting.api.casting.iota.Iota
+import at.petrak.hexcasting.api.utils.TreeList
 import at.petrak.hexcasting.api.casting.getBlockPos
 import at.petrak.hexcasting.api.casting.getIntBetween
 import at.petrak.hexcasting.api.casting.getPositiveInt
@@ -58,7 +59,7 @@ class OpFloodFillFor(override val isPure: Boolean) : AbstractThoth() {
         }
     }
 
-    override fun getData(): Pair<SpellList, Int> {
+    override fun getData(): Pair<TreeList<Iota>, Int> {
         val size = stack.size
         val optionOffset = countOptionNums(2)
         var option = 1 // only 6 faces by default
@@ -82,11 +83,11 @@ class OpFloodFillFor(override val isPure: Boolean) : AbstractThoth() {
         val ret = mutableListOf<Vec3Iota>()
         BlockPos.breadthFirstTraversal(
             startPos, maxIter, maxIter,
-            buildOffsetCallback(option) { ret.add(Vec3Iota(it.center)) }) {
-            if (!env.isVecInAmbit(it.center)) return@breadthFirstTraversal false
+            buildOffsetCallback(option) { ret.add(Vec3Iota(net.minecraft.world.phys.Vec3.atCenterOf(it))) }) {
+            if (!env.isVecInAmbit(net.minecraft.world.phys.Vec3.atCenterOf(it))) return@breadthFirstTraversal BlockPos.TraversalNodeStatus.SKIP
             val newState = env.world.getBlockState(it)
-            newState.`is`(startBlock)
+            if(newState.`is`(startBlock)) BlockPos.TraversalNodeStatus.ACCEPT else BlockPos.TraversalNodeStatus.SKIP
         }
-        return Pair(SpellList.LList(ret), 1 + optionOffset)
+        return Pair(TreeList.from(ret), 1 + optionOffset)
     }
 }
